@@ -1,0 +1,50 @@
+Headroom diagnosis behind docs/PLAN_V2.md: how much can the current data tell the configs apart? 
+
+== dev (matrix-dev-full-1, n=400)
+tickets every config answers correctly: 377/400 (94.2%)
+tickets opus-high fails: dev-0378
+adjudicate: 180 tickets, 35 distinct designs
+model spend and cost of errors (config/policy.yaml values), USD per ticket:
+  haiku-low      errors  11  model 0.0010  errors 0.767  total 0.768
+  haiku-medium   errors   7  model 0.0010  errors 0.627  total 0.629
+  haiku-high     errors   6  model 0.0011  errors 0.750  total 0.751
+  sonnet-low     errors   6  model 0.0171  errors 0.750  total 0.767
+  sonnet-medium  errors   5  model 0.0176  errors 0.625  total 0.643
+  sonnet-high    errors   3  model 0.0182  errors 0.375  total 0.393
+  opus-low       errors   1  model 0.0337  errors 0.125  total 0.159
+  opus-medium    errors   1  model 0.0350  errors 0.125  total 0.160
+  opus-high      errors   1  model 0.0354  errors 0.125  total 0.160
+opus-high adjudicate 179/180: 95% CI [0.969, 0.999]
+retest (matrix-dev-pilot-1): 3/360 cells flip correctness {'haiku-low': 1, 'haiku-medium': 1, 'haiku-high': 1}
+
+== shifted (matrix-shifted-full-1, n=200)
+tickets every config answers correctly: 166/200 (83.0%)
+tickets opus-high fails: shifted-0002, shifted-0090, shifted-0101, shifted-0138
+adjudicate: 90 tickets, 32 distinct designs
+model spend and cost of errors (config/policy.yaml values), USD per ticket:
+  haiku-low      errors  22  model 0.0010  errors 3.520  total 3.521
+  haiku-medium   errors  19  model 0.0011  errors 2.792  total 2.794
+  haiku-high     errors  22  model 0.0012  errors 3.317  total 3.319
+  sonnet-low     errors  11  model 0.0180  errors 2.502  total 2.520
+  sonnet-medium  errors   7  model 0.0180  errors 1.502  total 1.520
+  sonnet-high    errors   6  model 0.0187  errors 1.252  total 1.271
+  opus-low       errors   4  model 0.0340  errors 1.000  total 1.034
+  opus-medium    errors   4  model 0.0353  errors 1.000  total 1.035
+  opus-high      errors   4  model 0.0358  errors 1.000  total 1.036
+
+== sample sizes (80% power, paired, alpha 0.05)
+detect 10% when configs disagree on 30% of tickets: n = 233
+detect 5% when configs disagree on 20% of tickets: n = 625
+detect 5% when configs disagree on 30% of tickets: n = 939
+CI half-width at 70% accuracy, n=70: +/-10.7%
+CI half-width at 70% accuracy, n=150: +/-7.3%
+CI half-width at 70% accuracy, n=300: +/-5.2%
+CI half-width at 70% accuracy, n=600: +/-3.7%
+CI half-width at 70% accuracy, n=1000: +/-2.8%
+
+== recording cost, ESTIMATE from assumed token counts (SHAPES), not a measurement
+L1-L5  9 configs $0.043/ticket  haiku 0.002 sonnet 0.014 opus 0.027
+L6-L8  9 configs $0.175/ticket  haiku 0.005 sonnet 0.057 opus 0.113
+L9     9 configs $0.446/ticket  haiku 0.011 sonnet 0.145 opus 0.290
+lean 600/600/300: 9 configs live $285; ~5 surviving configs $158; those at the 50% batch price $79
+full 1000/1000/500: 9 configs live $475; ~5 surviving configs $264; those at the 50% batch price $132

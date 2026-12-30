@@ -18,7 +18,7 @@ import random
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -26,11 +26,12 @@ from typing import Any
 from pydantic import BaseModel
 
 from engine.contracts import Effort, LLMRequest, ModelCall, RunManifest, TaskType, Ticket
-from engine.datagen.rules import load_version
+from engine.datagen.rules import RuleSet, load_version
 from engine.eval.pacer import Pacer
 from engine.llm.client import BudgetExceeded, CassetteStore, Ledger, LLMClient, Mode, RunBudget, request_hash
 from engine.llm.pricing import MODELS_YAML, ROOT, pricebook
 from engine.tasks.prompts import MAX_TOKENS, system_prompt
+from engine.tasks.prompts_v3 import MAX_TOKENS_V3, system_prompt_v3
 from engine.tasks.request import build_request, configs
 from engine.verify.v0 import check_format
 
@@ -63,12 +64,18 @@ def runs_dir(run_id: str) -> Path:
 def config_hash(versions: tuple[str, ...] = ("v1",)) -> str:
     """Hash of everything that determines a request besides the ticket: prompts, caps, prices file. A split
     that mixes rules versions (shifted: v1 + v2) hashes every system prompt it uses; v1 alone is unchanged."""
-    prompts = [system_prompt(v) for v in versions]
+    prompts = [system_prompt_v3() if v == "v3" else system_prompt(v) for v in versions]
+    prompts += [f"max_tokens_v3={MAX_TOKENS_V3}"] * ("v3" in versions)
     parts = [*prompts, json.dumps(MAX_TOKENS, sort_keys=True), MODELS_YAML.read_text("utf-8")]
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
 
 
-def split_versions(tickets: list[Ticket]) -> tuple[str, ...]:
+def format_rules(version: str) -> RuleSet:
+    """The rules that define the answer schema and value ranges: v3 case files answer in the v1 schema."""
+    return load_version("v1" if version == "v3" else version)
+
+
+def split_versions(tickets: Sequence[Ticket]) -> tuple[str, ...]:
     return tuple(sorted({t.rules_version for t in tickets}))
 
 
@@ -79,12 +86,15 @@ def cell_request(cell: Cell, repeat: int = 0) -> LLMRequest:
     return build_request(ticket, model, effort, version=ticket.rules_version, repeat=repeat)
 
 
-def plan_cells(tickets: list[Ticket]) -> list[Cell]:
-    """All ticket x config cells. Tickets are shuffled (fixed seed) and configs interleaved so every
+def plan_cells(tickets: Sequence[Ticket], config_ids: tuple[str, ...] | None = None) -> list[Cell]:
+    """All ticket x config cells (or only `config_ids`).
+
+    Tickets are shuffled (fixed seed) and configs interleaved so every
     (model, task) cache is touched continuously and no model idles behind another."""
     order = list(tickets)
     random.Random(SHUFFLE_SEED).shuffle(order)
-    return [(t, model, effort) for t in order for model, effort, _ in configs()]
+    chosen = [(m, e) for m, e, c in configs() if config_ids is None or c in config_ids]
+    return [(t, model, effort) for t in order for model, effort in chosen]
 
 
 def pending_live(
@@ -129,7 +139,7 @@ def _is_rate_limit(call: ModelCall) -> bool:
 
 def run_matrix(
     split: str,
-    tickets: list[Ticket],
+    tickets: Sequence[Ticket],
     *,
     mode: Mode,
     run_id: str,
@@ -142,20 +152,23 @@ def run_matrix(
     ledger: Ledger | None = None,
     sdk_client: Any = None,
     out_dir: Path | None = None,
+    config_ids: tuple[str, ...] | None = None,
 ) -> MatrixSummary:
     started = time.perf_counter()
     store = store or CassetteStore()
     out_dir = out_dir or runs_dir(run_id)
     calls_path = out_dir / "calls.jsonl"
     done = load_done(calls_path)
-    cells = [c for c in plan_cells(tickets) if (c[0].id, pricebook().config_id(c[1], c[2])) not in done]
+    cells = [
+        c for c in plan_cells(tickets, config_ids) if (c[0].id, pricebook().config_id(c[1], c[2])) not in done
+    ]
     budget = RunBudget({"anthropic": cap_usd})
 
     def make_client(m: Mode) -> LLMClient:
         return LLMClient(m, run_id, ledger=ledger, store=store, run_budget=budget, sdk_client=sdk_client)
 
     client = make_client(mode)
-    rules = {v: load_version(v) for v in split_versions(tickets)}
+    rules = {v: format_rules(v) for v in split_versions(tickets)}
     pacers = {m: Pacer(per_model_concurrency) for m, _, _ in configs()}
     sink = _Sink(calls_path)
     live_cells = pending_live(cells, store, done, repeat) if mode != "replay" else []

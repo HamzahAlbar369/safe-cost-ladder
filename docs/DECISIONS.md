@@ -868,7 +868,7 @@ Checker result before these fixes: 50/50 blind agreement with gold, 0 label erro
   unclear clause would not show. The review of 40 tickets is the check for that.
 - **Run id:** n/a (no model calls).
 
-### D6.3 · Step C: L6-L9 generator; gate open until Hamzah has reviewed 40 tickets
+### D6.3 · Step C: L6-L9 generator; gate passed (Hamzah, 2026-12-30: "Tickets pass")
 - **Changes from the plan:** L8 combines history with conflicting documents (history alone gave too few combinations).
   Combinations of steps are exclusive to a split for approve and partial only. English has 6 phrasings per fact and
   Arabic 3, not 8: the rest was planned as a paid LLM rewrite.
@@ -878,3 +878,15 @@ Checker result before these fixes: 50/50 blind agreement with gold, 0 label erro
   incomplete file complete; third-party files where the customer asked for their own payout; Arabic gender agreement.
 - **Unknown:** how hard the levels are for any model. No model has seen these tickets; that is the step D pilot.
 - **Run id:** n/a (no model calls).
+
+### D6.4 · Step D prepared: pilot of 80 case files on three configs (nothing sent yet)
+- **Decision:** round 1 = the 40 reviewed tickets plus 40 new ones (20 per level), on haiku-high, sonnet-high and
+  opus-high. Best effort per model, because the question is whether the tickets are hard, not which config is cheapest.
+- **Models stay at 5.5:** locked decision 1 is unchanged. Moving to 5.6 is still open (PLAN_V2 section 7).
+- **Prompt:** `tasks/prompts_v3.py` names no trap; every rule is in the policy document. Output cap 16,000 so that
+  truncation is not mistaken for difficulty; truncated answers are counted separately.
+- **Cost:** `engine pilot` prints it. Output length on case files is unknown, so the estimate assumes 5 times the v1
+  adjudication mean. A first stage (`--per-level 2`) measures it before the rest is sent.
+- **Limit:** 20 tickets per level gives wide intervals. The pilot can show a level is far off target, not fine order.
+- **Not built:** the check that gives failing configs the settled facts (reading or reasoning?); decide after round 1.
+- **Run id:** `pilot-v3-round1` (not started).

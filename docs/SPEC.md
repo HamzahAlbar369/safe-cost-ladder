@@ -200,6 +200,13 @@ v1 data, prompts, policy documents and cassettes are frozen and unchanged. New d
 solver disagreements, hard steps without effect, facts missing from the text, combinations in the wrong split,
 duplicates, implausible objections, unfilled placeholders, and the four clean L1-L5 scans.
 
+`engine pilot` (D6.4) runs `data/pilot/v3/round<N>.jsonl` on haiku-high, sonnet-high and opus-high through the same
+recorder, ledger and cassettes as the matrix. Case files use `tasks/prompts_v3.py` (policy v3, 16,000 output tokens)
+and the v1 adjudicate answer schema. Without `--yes` and `--cap-anthropic` it only prints the estimate. It writes
+`reports/v2/pilot/<run>.json` (accuracy per level with 95% intervals, invalid answers, the step each wrong answer
+matches) and `<run>-failures.md` (tickets every config got wrong, to read). V1 and V2 verifiers do not know rules v3
+and are not used here.
+
 ---
 
 ## §5 Data contracts (`src/engine/contracts.py`, pydantic v2)

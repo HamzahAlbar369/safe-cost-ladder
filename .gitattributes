@@ -4,3 +4,5 @@ data/generated/** -text
 data/rules/*.md text eol=lf
 data/review/*.md text eol=lf
 data/review/v3/** text eol=lf
+data/pilot/** text eol=lf
+reports/v2/pilot/** text eol=lf

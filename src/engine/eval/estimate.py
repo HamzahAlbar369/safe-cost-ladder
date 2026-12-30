@@ -61,8 +61,13 @@ def expected_output_tokens(model: str, task: TaskType, effort: str) -> int:
 
 
 def estimate_requests(
-    items: list[tuple[TaskType, LLMRequest]], *, concurrency: int, prices: PriceBook | None = None
+    items: list[tuple[TaskType, LLMRequest]],
+    *,
+    concurrency: int,
+    prices: PriceBook | None = None,
+    out_factor: float = 1.0,
 ) -> Estimate:
+    """`out_factor` scales the measured v1 output tokens and latency for work with no measurement yet."""
     prices = prices or pricebook()
     # the schema and the policy document are in the cached prefix: one cache per (model, task, system block)
     warmed: set[tuple[str, str, int]] = set()
@@ -73,7 +78,7 @@ def estimate_requests(
         p = prices.price(req.model)
         prefix = math.ceil(len(req.system.encode("utf-8")) / PREFIX_BYTES_PER_TOKEN)
         user = estimate_tokens(req.user)
-        out = expected_output_tokens(req.model, task, req.effort) * p.output
+        out = min(expected_output_tokens(req.model, task, req.effort) * out_factor, req.max_tokens) * p.output
         key = (req.model, task, hash(req.system))
         write = key not in warmed
         warmed.add(key)
@@ -82,7 +87,7 @@ def estimate_requests(
         no_cache += ((prefix + user) * p.input + out) / PER_MTOK
         per_model[req.model] += c
         worst += worst_case_cost(p, req)
-        seconds += EXPECTED_LATENCY_S[task] * EFFORT_OUT_FACTOR[req.effort] ** 0.5
+        seconds += EXPECTED_LATENCY_S[task] * EFFORT_OUT_FACTOR[req.effort] ** 0.5 * out_factor
     return Estimate(
         calls=len(items),
         cost_with_caching=with_cache,
@@ -92,7 +97,8 @@ def estimate_requests(
         per_model=dict(per_model),
         assumptions={
             "input_tokens": "static prefix 2.6 bytes/token (measured), ticket 2 bytes/token (worst case: 2)",
-            "output_tokens": "measured means per model/task/effort from matrix-dev-pilot-1 (incl. thinking)",
+            "output_tokens": "measured means per model/task/effort from matrix-dev-pilot-1 (incl. thinking)"
+            + (f" x {out_factor:g} (ASSUMED, not measured)" if out_factor != 1 else ""),
             "cache": "one write per (model, task, policy version): the cached prefix (D2.3); TTL ignored",
             "latency": f"assumed {EXPECTED_LATENCY_S} s/call, divided by concurrency {concurrency}",
             "worst": "no cache reads, every call hits max_tokens",

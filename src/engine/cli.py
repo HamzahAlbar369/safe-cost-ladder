@@ -143,6 +143,60 @@ def policy() -> None:
 
 
 @app.command()
+def pilot(
+    round_: int = typer.Option(1, "--round", help="Pilot round (1-3); each has its own ticket file."),
+    per_level: int = typer.Option(20, help="Tickets per level; 2 is a cheap first stage to measure tokens."),
+    cap_anthropic: float = typer.Option(0.0, help="Approved Anthropic spend cap for this command (USD)."),
+    concurrency: int = typer.Option(4, help="Max calls in flight per model."),
+    out_factor: float = typer.Option(5.0, help="Estimate only: output tokens relative to v1 adjudication."),
+    report: bool = typer.Option(False, "--report", help="Only rebuild the report from recorded calls."),
+    yes: bool = typer.Option(False, "--yes", help="Confirm the estimate was approved; required to spend."),
+) -> None:
+    """Pilot of the L6-L9 case files (PLAN_V2 step D). Prints the estimate; paid only with --yes."""
+    from engine import runinfo
+    from engine.eval import estimate as E
+    from engine.eval import matrix as M
+    from engine.eval import pilot as P
+    from engine.llm.client import CassetteStore, Ledger
+    from engine.llm.pricing import pricebook
+
+    everything = P.load_or_create(round_)
+    tickets = P.first_per_level(everything, per_level)
+    run_id = P.run_id(round_)
+    if not report:
+        done = M.load_done(M.runs_dir(run_id) / "calls.jsonl")
+        cells = M.plan_cells(tickets, P.CONFIGS)
+        cells = [c for c in cells if (c[0].id, pricebook().config_id(c[1], c[2])) not in done]
+        live = M.pending_live(cells, CassetteStore(), done)
+        est = E.estimate_requests(
+            [(c[0].task_type, M.cell_request(c)) for c in live],
+            concurrency=3 * concurrency,
+            out_factor=out_factor,
+        )
+        typer.echo(f"run {run_id}: {len(tickets)} tickets x {len(P.CONFIGS)} configs, {len(live)} live calls")
+        typer.echo(E.format_estimate("Live calls", est, Ledger().remaining("anthropic")))
+        if live and (not yes or cap_anthropic <= 0):
+            typer.echo("Nothing sent: a paid run needs --yes and --cap-anthropic (the approved cap).")
+            return
+        summary = M.run_matrix(
+            "dev",
+            tickets,
+            mode="auto",
+            run_id=run_id,
+            cap_usd=cap_anthropic,
+            per_model_concurrency=concurrency,
+            git_sha=runinfo.git_sha(),
+            progress=typer.echo,
+            config_ids=P.CONFIGS,
+        )
+        typer.echo(summary.model_dump_json(indent=1))
+    result = P.write_report(run_id, everything)
+    typer.echo(P.format_report(result))
+    if result["problems"]:
+        raise typer.Exit(1)
+
+
+@app.command()
 def casefiles() -> None:
     """Case files L6-L9 (rules v3, FICTIONAL): write the policy, 40 review tickets and the check report.
 

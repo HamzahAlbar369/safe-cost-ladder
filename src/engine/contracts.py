@@ -164,7 +164,7 @@ class SmokeReport(BaseModel):
 # --- Phase 1 data (SPEC §3.1, §4, §5). FICTIONAL. -----------------------------------------------
 
 TaskType = Literal["faq", "intent", "extract", "adjudicate"]
-Level = Literal["L1", "L2", "L3", "L4", "L5"]
+Level = Literal["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9"]  # L6-L9: case files (rules v3)
 Language = Literal["en", "ar"]
 Dialect = Literal["msa", "saudi", "mixed", "none"]  # "none" for English
 Split = Literal["dev", "heldout", "shifted"]
@@ -268,7 +268,7 @@ class Ticket(Frozen):
     language: Language
     dialect: Dialect
     template_family: str
-    rules_version: Literal["v1", "v2"]
+    rules_version: Literal["v1", "v2", "v3"]
     parallel_pair_id: str | None = None
     text: str
     gold: AdjudicateGold | FaqGold | IntentGold | ExtractGold
@@ -285,3 +285,136 @@ class Ticket(Frozen):
         if not isinstance(self.gold, expected[self.task_type]):
             raise ValueError(f"{self.id}: gold type does not match task {self.task_type}")
         return self
+
+
+# --- Case files: rules v3, levels L6-L9 (docs/PLAN_V2.md, D6.2). FICTIONAL. ---------------------------------
+
+EndorsementKind = Literal[
+    "sum_insured",
+    "deductible",
+    "young_driver",
+    "named_only",
+    "waiver",
+    "window",
+    "reinstatement",
+    "tp_limit",
+]
+
+
+class Vehicle(Frozen):
+    plate: str
+    model: str
+    sum_insured_sar: int
+    deductible_sar: int
+
+
+class Endorsement(Frozen):
+    number: str
+    kind: EndorsementKind
+    issued: date
+    effective: date
+    hijri: bool = False  # the text gives the effective date in the Hijri calendar only
+    value: int | None = None  # SAR, or days for `window`; None for named_only, waiver, reinstatement
+    plate: str | None = None  # None = whole policy
+    cancelled_from: date | None = None
+
+
+class FaultDecision(Frozen):
+    dated: date
+    share: int
+    final: bool  # False = objection filed, not decided; `share` is what the customer asked for
+
+
+class Assessment(Frozen):
+    ref: str
+    dated: date
+    amount_sar: int
+    signed: bool = True
+    replaces: str | None = None
+    supplements: str | None = None
+
+
+class PriorClaim(Frozen):
+    number: str
+    accident_date: date
+    kind: Literal["own_damage", "third_party_claim"]
+    status: Literal["paid", "denied", "withdrawn", "open"]
+    amount_sar: int  # paid, claimed (denied/withdrawn) or reserved (open)
+    plate: str
+
+
+class LoggedDocument(Frozen):
+    key: str  # required_documents key
+    status: Literal["received", "missing", "unreadable"]
+
+
+class Claimant(Frozen):
+    name: int
+    damage_sar: int
+
+
+class CaseFile(Frozen):
+    """What the documents of one case file say, before any rule picks. People are name indices."""
+
+    claim_type: Literal["own_damage", "third_party_claim"]
+    policy_number: str
+    policy_start: date
+    policy_end: date
+    vehicles: tuple[Vehicle, ...]
+    insured: int
+    named_drivers: tuple[int, ...] = ()
+    tp_limit_sar: int
+    endorsements: tuple[Endorsement, ...] = ()
+    # accident report
+    accident_date: date
+    plate: str
+    report_source: Literal["najm", "traffic_police"]
+    report_number: str
+    other_party: Literal["insured", "uninsured", "unknown", "none"]
+    report_fault_share: int | None
+    driver_role: str  # insured, an authorised_drivers key, or unauthorised_friend
+    driver: int
+    emergency: bool = False
+    said_insured_drove: bool = False  # the customer's message wrongly says the insured was driving
+    # licence record of the driver in the report
+    driver_birth: date
+    licence_expiry: date
+    licence_renewal: date | None = None
+    renewal_hijri: bool = False
+    fault_decisions: tuple[FaultDecision, ...] = ()
+    assessments: tuple[Assessment, ...]
+    first_notice: date
+    form_date: date
+    late_reason: str | None = None
+    late_proof: bool = False
+    documents: tuple[LoggedDocument, ...]
+    prior_claims: tuple[PriorClaim, ...] = ()
+    claimant: int | None = None  # the third party whose claim is decided
+    other_claimants: tuple[Claimant, ...] = ()
+
+
+class Outcome(Frozen):
+    decision: DecisionLabel
+    payout_sar: int
+
+
+class Span(Frozen):
+    """Characters [start, end) of the ticket text that state one deciding fact."""
+
+    fact: str  # path into CaseFile, e.g. "assessments.1.amount_sar"
+    start: int
+    end: int
+
+
+class CaseMeta(TicketMeta):
+    file: CaseFile
+    steps: tuple[str, ...]  # hard steps that change the answer when missed
+    if_missed: dict[str, Outcome]  # step -> the answer of a reader who misses only that step
+    spans: tuple[Span, ...]
+    dials: dict[str, int | str]  # documents, distractors, characters, languages (measured)
+
+
+class CaseTicket(Ticket):
+    """A Ticket whose meta holds the case file. A separate class keeps v1 data byte-identical."""
+
+    meta: CaseMeta

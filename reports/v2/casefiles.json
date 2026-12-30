@@ -1,0 +1,269 @@
+{
+ "pass": true,
+ "seed": 20261231,
+ "solver_agreement": {
+  "cases": 10000,
+  "decision_approve": 1994,
+  "decision_deny": 3493,
+  "decision_need_info": 3624,
+  "decision_partial": 889,
+  "disagreements": 0
+ },
+ "problems": {
+  "case_files": {
+   "combination_in_wrong_split": 0,
+   "duplicate_text": 0,
+   "fact_not_in_text": 0,
+   "hard_step_without_effect": 0,
+   "implausible_objection": 0,
+   "solvers_disagree": 0,
+   "steps_outside_level_range": 0,
+   "unfilled_placeholder": 0
+  },
+  "clean_l1_l5": {
+   "contradictory_case": 0,
+   "damaged_fact_sentence": 0,
+   "shared_name": 0,
+   "unclear_subject": 0
+  }
+ },
+ "tickets": {
+  "dev/L6": {
+   "tickets": 150,
+   "decisions": {
+    "approve": 45,
+    "deny": 30,
+    "need_info": 30,
+    "partial": 45
+   },
+   "arabic": 45,
+   "combinations": 53,
+   "mean_hard_steps": 2.6,
+   "mean_documents": 11.0,
+   "mean_characters": 1978.8,
+   "groups": {
+    "evidence": 150,
+    "amendment": 1,
+    "history": 0
+   }
+  },
+  "dev/L7": {
+   "tickets": 150,
+   "decisions": {
+    "approve": 53,
+    "deny": 45,
+    "need_info": 30,
+    "partial": 22
+   },
+   "arabic": 45,
+   "combinations": 55,
+   "mean_hard_steps": 2.3,
+   "mean_documents": 9.8,
+   "mean_characters": 1968.9,
+   "groups": {
+    "evidence": 30,
+    "amendment": 150,
+    "history": 0
+   }
+  },
+  "dev/L8": {
+   "tickets": 150,
+   "decisions": {
+    "approve": 53,
+    "deny": 22,
+    "need_info": 15,
+    "partial": 60
+   },
+   "arabic": 45,
+   "combinations": 95,
+   "mean_hard_steps": 3.4,
+   "mean_documents": 10.5,
+   "mean_characters": 2247.5,
+   "groups": {
+    "evidence": 150,
+    "amendment": 4,
+    "history": 147
+   }
+  },
+  "dev/L9": {
+   "tickets": 150,
+   "decisions": {
+    "approve": 60,
+    "deny": 23,
+    "need_info": 15,
+    "partial": 52
+   },
+   "arabic": 45,
+   "combinations": 139,
+   "mean_hard_steps": 5.0,
+   "mean_documents": 16.8,
+   "mean_characters": 3211.3,
+   "groups": {
+    "evidence": 144,
+    "amendment": 107,
+    "history": 117
+   }
+  },
+  "dev/easy": {
+   "tickets": 240
+  },
+  "heldout/L6": {
+   "tickets": 150,
+   "decisions": {
+    "approve": 45,
+    "deny": 30,
+    "need_info": 30,
+    "partial": 45
+   },
+   "arabic": 45,
+   "combinations": 55,
+   "mean_hard_steps": 2.4,
+   "mean_documents": 11.0,
+   "mean_characters": 2086.6,
+   "groups": {
+    "evidence": 150,
+    "amendment": 1,
+    "history": 0
+   }
+  },
+  "heldout/L7": {
+   "tickets": 150,
+   "decisions": {
+    "approve": 53,
+    "deny": 45,
+    "need_info": 30,
+    "partial": 22
+   },
+   "arabic": 45,
+   "combinations": 57,
+   "mean_hard_steps": 2.3,
+   "mean_documents": 9.8,
+   "mean_characters": 2188.7,
+   "groups": {
+    "evidence": 30,
+    "amendment": 150,
+    "history": 0
+   }
+  },
+  "heldout/L8": {
+   "tickets": 150,
+   "decisions": {
+    "approve": 53,
+    "deny": 22,
+    "need_info": 15,
+    "partial": 60
+   },
+   "arabic": 45,
+   "combinations": 99,
+   "mean_hard_steps": 3.4,
+   "mean_documents": 10.5,
+   "mean_characters": 2370.9,
+   "groups": {
+    "evidence": 150,
+    "amendment": 1,
+    "history": 149
+   }
+  },
+  "heldout/L9": {
+   "tickets": 150,
+   "decisions": {
+    "approve": 60,
+    "deny": 23,
+    "need_info": 15,
+    "partial": 52
+   },
+   "arabic": 45,
+   "combinations": 141,
+   "mean_hard_steps": 4.9,
+   "mean_documents": 16.8,
+   "mean_characters": 3454.3,
+   "groups": {
+    "evidence": 145,
+    "amendment": 120,
+    "history": 116
+   }
+  },
+  "heldout/easy": {
+   "tickets": 240
+  },
+  "shifted/L6": {
+   "tickets": 75,
+   "decisions": {
+    "approve": 23,
+    "deny": 15,
+    "need_info": 15,
+    "partial": 22
+   },
+   "arabic": 22,
+   "combinations": 36,
+   "mean_hard_steps": 2.7,
+   "mean_documents": 11.3,
+   "mean_characters": 1409.4,
+   "groups": {
+    "evidence": 75,
+    "amendment": 0,
+    "history": 0
+   }
+  },
+  "shifted/L7": {
+   "tickets": 75,
+   "decisions": {
+    "approve": 26,
+    "deny": 23,
+    "need_info": 15,
+    "partial": 11
+   },
+   "arabic": 22,
+   "combinations": 35,
+   "mean_hard_steps": 2.3,
+   "mean_documents": 9.9,
+   "mean_characters": 1458.3,
+   "groups": {
+    "evidence": 15,
+    "amendment": 75,
+    "history": 0
+   }
+  },
+  "shifted/L8": {
+   "tickets": 75,
+   "decisions": {
+    "approve": 26,
+    "deny": 11,
+    "need_info": 8,
+    "partial": 30
+   },
+   "arabic": 22,
+   "combinations": 47,
+   "mean_hard_steps": 3.5,
+   "mean_documents": 10.6,
+   "mean_characters": 1637.8,
+   "groups": {
+    "evidence": 75,
+    "amendment": 0,
+    "history": 75
+   }
+  },
+  "shifted/L9": {
+   "tickets": 75,
+   "decisions": {
+    "approve": 30,
+    "deny": 11,
+    "need_info": 8,
+    "partial": 26
+   },
+   "arabic": 22,
+   "combinations": 73,
+   "mean_hard_steps": 4.9,
+   "mean_documents": 16.7,
+   "mean_characters": 2255.4,
+   "groups": {
+    "evidence": 71,
+    "amendment": 56,
+    "history": 60
+   }
+  },
+  "shifted/easy": {
+   "tickets": 120
+  }
+ }
+}

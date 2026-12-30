@@ -143,6 +143,26 @@ def policy() -> None:
 
 
 @app.command()
+def casefiles() -> None:
+    """Case files L6-L9 (rules v3, FICTIONAL): write the policy, 40 review tickets and the check report.
+
+    Free: no model is called. Exits 1 if any check finds a problem."""
+    from engine.datagen.v3 import publish
+
+    publish.write_policy()
+    tickets = publish.review_tickets()
+    publish.write_review(tickets)
+    report = publish.scale_check()
+    publish.write_report(report)
+    typer.echo(f"{len(tickets)} review tickets in data/review/v3/; report in reports/v2/casefiles.json")
+    typer.echo(f"two solvers: {report['solver_agreement']}")
+    typer.echo(f"problems: {report['problems']}")
+    if not report["pass"]:
+        typer.echo("CHECK FAILED")
+        raise typer.Exit(1)
+
+
+@app.command()
 def probe(
     mode: str = typer.Option("auto", help="auto (replay if recorded) | live | replay"),
     estimate_only: bool = typer.Option(False, "--estimate", help="Print the cost estimate and exit."),

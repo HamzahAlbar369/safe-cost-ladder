@@ -1,0 +1,89 @@
+# Rules v3 = every v1 rule (rules.yaml) plus sections 14-18 below, for case files (levels L6-L9).
+# FICTIONAL and insurer-specific (illustrative): none of this restates a real SAMA, Najm or insurer rule.
+# Both solvers and the policy text read their numbers from this file (docs/PLAN_V2.md step B, DECISIONS D6.2).
+version: v3
+base: rules.yaml
+source: insurer-specific (illustrative)
+
+params:
+  young_driver_age: 25          # under this many completed years on the accident date
+  repeat_claims: 2              # this many counted claims multiply the deductible
+  repeat_multiplier: 2
+
+# First and last day, inclusive. Illustrative demo calendar.
+holidays:
+  - {en: Founding Day, from: 2026-02-22, to: 2026-02-22}
+  - {en: Eid al-Fitr, from: 2026-03-18, to: 2026-03-23}
+  - {en: Eid al-Adha, from: 2026-05-26, to: 2026-05-31}
+  - {en: National Day, from: 2026-09-23, to: 2026-09-23}
+
+# First day of each Hijri month (Umm al-Qura; computed with the hijridate package, 30 Dec 2026).
+hijri_months:
+  1446-10: 2025-03-30
+  1446-11: 2025-04-29
+  1446-12: 2025-05-28
+  1447-01: 2025-06-26
+  1447-02: 2025-07-26
+  1447-03: 2025-08-24
+  1447-04: 2025-09-23
+  1447-05: 2025-10-23
+  1447-06: 2025-11-22
+  1447-07: 2025-12-21
+  1447-08: 2026-01-20
+  1447-09: 2026-02-18
+  1447-10: 2026-03-20
+  1447-11: 2026-04-18
+  1447-12: 2026-05-18
+  1448-01: 2026-06-16
+  1448-02: 2026-07-15
+  1448-03: 2026-08-14
+  1448-04: 2026-09-12
+  1448-05: 2026-10-12
+  1448-06: 2026-11-11
+  1448-07: 2026-12-10
+
+sections:
+  - title: "14. Case files: which document counts"
+    clauses:
+      - "Some claims arrive as a case file made of several documents. Sections 14 to 18 apply to every case file. Where they differ from sections 1 to 13, sections 14 to 18 prevail."
+      - "The accident date, the vehicle, the driver and the other party are taken from the accident report. What the customer, a broker or a garage says never changes them."
+      - "The fault share is the one in the accident report. If the authority that issued the report has made a final decision on an objection, the share in the latest final decision is used instead. An objection that has been filed but not decided changes nothing."
+      - "The repair cost is taken only from damage assessment reports signed by the assessor. An unsigned or draft assessment is ignored, whatever its date. Quotes, invoices and estimates from garages or customers never count."
+      - "A signed assessment that states it replaces an earlier one takes its place, and the earlier one is ignored."
+      - "A signed supplement adds its amount to the assessment it supplements. If that assessment has been replaced, the supplement is ignored with it."
+      - "If two signed assessments remain and neither replaces or supplements the other, they contradict each other and the decision is need info (section 11)."
+      - "The claim counts as reported on the date of the first notice in the claim log, whichever channel was used. The date on the claim form does not matter if an earlier notice is logged."
+      - "A required document counts as provided only if the document log marks it as received. A document marked missing or unreadable is not provided, even if the customer says it was sent."
+      - "A reason for late reporting (section 10) is accepted only if the log also shows proof of it as received."
+  - title: "15. The schedule and its endorsements"
+    clauses:
+      - "The schedule lists each insured vehicle with its own sum insured and deductible, and the named drivers. Use the row of the vehicle in the accident report. The deductible in that row replaces the SAR 1,000 of section 7."
+      - "An endorsement changes the policy for accidents on or after its effective date. The date it was issued does not matter. For an accident before its effective date it is ignored."
+      - "A cancelled endorsement does not apply to accidents on or after its cancellation date."
+      - "If two endorsements of the same type apply to the accident, only the one with the later effective date is used."
+      - "An endorsement that names a vehicle applies to that vehicle only. An endorsement that names no vehicle applies to the whole policy."
+      - "Sum insured endorsement: replaces the sum insured in the schedule."
+      - "Deductible endorsement: replaces the deductible in the schedule."
+      - "Young driver endorsement: if the driver was under {young_driver_age} on the accident date, the deductible it states is used instead of the schedule deductible and of any deductible endorsement. Age is counted in completed years."
+      - "Named drivers only endorsement: for own-damage claims, only the insured and the named drivers on the schedule are authorised drivers. Exception: if the accident report records that the trip was a medical emergency, the full list in section 8 applies again."
+      - "First claim waiver endorsement: no deductible is applied if no earlier claim counts under section 16. Exception: the waiver does not apply when the young driver deductible applies."
+      - "Reporting window endorsement: replaces the 15 days of section 10 with the number of days it states."
+      - "Reinstatement endorsement: payments for accidents before its effective date no longer reduce the sum insured. Those claims still count towards the number of earlier claims in section 16."
+      - "Third-party limit endorsement: replaces the third-party limit in the schedule."
+  - title: "16. Earlier claims and shared limits"
+    clauses:
+      - "An earlier claim counts only if all of these are true: it is an own-damage claim, its status is paid, it is for the same vehicle, and its accident happened within the current policy period and before the accident now being decided. Claims that are denied, withdrawn or open, third-party claims, claims for another vehicle and claims from an earlier policy period do not count."
+      - "Remaining sum insured = the sum insured (after any sum insured endorsement) minus the amounts paid for claims that count. The remaining sum insured is used everywhere section 7 says sum insured: in the {etl_pct}% total-loss test, as the total-loss amount and as the cap."
+      - "If {repeat_claims} or more earlier claims count, the deductible (from the schedule, a deductible endorsement or the young driver endorsement) is multiplied by {repeat_multiplier}."
+      - "The full deductible is therefore found in this order: schedule, deductible endorsement, young driver endorsement, multiplication for earlier claims, first claim waiver. It is then applied as section 7 says: times the fault share, in full if there is no other party, and not at all for a hit-and-run."
+      - "The test for a repair at or below the full deductible (sections 7 and 12) uses this full deductible, before the fault share is applied. If the full deductible is 0, the test never denies a claim."
+      - "The schedule may state a third-party limit per accident; it replaces the limit in section 5. If several third parties claim for the same accident, first work out damage × fault share for each of them. If the total is above the limit, each one receives the limit × their amount ÷ the total. The payout is the share of the claimant named in the claim being decided."
+      - "A third-party payout reduced in this way is partial."
+  - title: "17. Dates, holidays and the Hijri calendar"
+    clauses:
+      - "The following public holidays are not business days (first and last day included): {holidays}. This replaces the words \"public holidays are ignored\" in section 8, so the 50 business days skip these days too."
+      - "If the last day for reporting a claim (section 10) is a Friday, a Saturday or a public holiday, the claim is still on time on the next business day."
+      - "A date followed by AH or هـ is a Hijri date, written day/month/year. Convert it with this table of the first day of each Hijri month (day 5 of a month is four days after its first day): {hijri}."
+  - title: "18. Order of application for case files"
+    clauses:
+      - "First settle the facts (section 14), then the terms on the accident date (section 15), then the earlier claims (section 16). Then check in the order of section 12, using these facts and terms."

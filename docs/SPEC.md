@@ -182,6 +182,24 @@ non-insurance questions (`faq` → `out_of_scope`, `intent` → `other`); garble
 | Manual review (Hamzah): 30 EN + 20 AR dev items | 0 label errors (any error → fix generator, regenerate) |
 | Solvability (Phase 2): every `opus-high` failure on dev inspected | generator-bug rate after fixes < 2% |
 
+### §4.5 Case files, levels L6-L9 (rules v3; D6.2, D6.3)
+v1 data, prompts, policy documents and cassettes are frozen and unchanged. New data adds:
+- **Rules v3** (`data/rules/rules_v3.yaml`): all v1 rules plus sections 14-18 for case files, rendered to
+  `policy_v3.en.md` (English only: it is the document the models read).
+- **Levels:** L6 conflicting documents; L7 endorsements, holidays and Hijri dates; L8 conflicting documents plus
+  earlier claims and shared limits; L9 draws on all three, with 4-8 hard steps from at least two of them.
+- **Gold:** `datagen/v3/engine.py`. `datagen/v3/second_solver.py` recomputes it with separate code.
+- **Hard step:** a step that changes the graded answer when it alone is missed. `meta.if_missed` stores that wrong
+  answer, so a model's mistake can be traced to a step. Tickets are accepted on hard-step count, never on any
+  model's answers.
+- **Splits:** no shared wording. Combinations of hard steps belong to one split for approve and partial;
+  deny and need_info have too few combinations to divide.
+- **Clean L1-L5:** `datagen/clean.py` (v1 generator with its text defects fixed).
+
+`engine casefiles` (free) writes the policy, 40 review tickets and `reports/v2/casefiles.json`. All must be 0:
+solver disagreements, hard steps without effect, facts missing from the text, combinations in the wrong split,
+duplicates, implausible objections, unfilled placeholders, and the four clean L1-L5 scans.
+
 ---
 
 ## §5 Data contracts (`src/engine/contracts.py`, pydantic v2)
@@ -190,6 +208,9 @@ non-insurance questions (`faq` → `out_of_scope`, `intent` → `other`); garble
   rules_version, parallel_pair_id?, text, gold (task-typed), meta{rule_ids, distractors, scenario
   (normal|adversarial|policy_change), facts (gold-relevant surface values, for the fact-preservation check),
   case (the sampled facts gold was computed from, incl. `claim_type`), trace (rule-by-rule engine trace)}`.
+- **CaseTicket** (L6-L9): a Ticket whose `meta` adds `file` (CaseFile: what each document says), `steps`,
+  `if_missed` (step -> wrong answer), `spans` (fact -> characters of the text) and `dials` (documents, distractors,
+  characters, languages).
 - **ModelCall** (one per API call): `call_id, ticket_id, run_id, config_id, model, effort, role
   (answer|verify|router), request_hash, input_tokens, cache_creation_tokens, cache_read_tokens, output_tokens,
   latency_ms, cost_usd, cost_usd_nocache, stop_reason, parsed_ok, error?, replayed (bool), ts`.

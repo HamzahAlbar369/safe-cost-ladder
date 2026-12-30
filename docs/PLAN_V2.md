@@ -1,6 +1,7 @@
 # Plan v2: a dataset hard enough to need a ladder
 
-Status: **PROPOSED**, nothing here is built or decided. Measured figures come from `reports/v2/headroom.txt`
+Status: **steps A and B are built; step C is built and waits for your review of 40 tickets**
+(`data/review/v3/`; D6.1-D6.3). Steps D to G and section 7 are not decided. Measured figures come from `reports/v2/headroom.txt`
 (runs `matrix-dev-full-1`, `matrix-shifted-full-1`, `matrix-dev-pilot-1`; regenerate with `reports/v2/headroom.py`)
 or `reports/metrics.json`. Costs, sizes and target accuracies for v2 are **estimates or targets**, marked as such.
 

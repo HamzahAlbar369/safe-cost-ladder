@@ -845,3 +845,36 @@ Checker result before these fixes: 50/50 blind agreement with gold, 0 label erro
   rules engine; gold labels from the rules engine): faq EN, intent AR, extract EN, adjudicate AR (v1), adjudicate EN
   (v2, policy change). Max 5-gram Jaccard vs same-task tickets in dev / shifted / held-out (automated scan only):
   0.569 / 0.371 / 0.388 / 0.323 / 0.494, all below the split QA near-duplicate threshold (0.8).
+
+## Dataset v2 (docs/PLAN_V2.md), started 2026-12-30
+
+### D6.1 · Step A: v1 defects fixed in new data only; ledger race fixed (Hamzah: "Start steps A to C")
+- **Decision:** the published v1 splits stay as they are. Fixes sit behind `clean=True` (`datagen/clean.py`,
+  `templates/bank_clean.py`), so the v1 generator still reproduces the v1 files byte for byte.
+- **Fixed:** driver and claimant names equal to the caller's; licence and violation lines without a clear subject;
+  typos and code-switching inside sentences that carry a claim fact; a licence copy attached when no licence was ever
+  issued; a violation that caused the accident beside a fault share under 50%.
+- **Ledger:** `Ledger.entries()` now reads under the write lock. The new concurrency test fails on the old code.
+- **Evidence:** `reports/v2/casefiles.json` (`clean_l1_l5`: all scans 0). The same scans still flag v1 dev and shifted.
+- **Run id:** n/a (no model calls).
+
+### D6.2 · Step B: rules v3 and a second solver
+- **Decision:** v3 = v1 rules plus policy sections 14-18, all marked insurer-specific (illustrative). The demo holiday
+  calendar is illustrative; Hijri month starts were computed with the `hijridate` package (not a project dependency).
+- **Evidence:** 10,000 random files, 0 disagreements (`solver_agreement` in `reports/v2/casefiles.json`; also a slow
+  test). Every hard step changes some answer (`test_dropping_any_rule_would_be_noticed`), and files without v3
+  features get the v1 engine's answer.
+- **Limit:** both solvers were written in the same session from the same policy text, so a shared misreading of an
+  unclear clause would not show. The review of 40 tickets is the check for that.
+- **Run id:** n/a (no model calls).
+
+### D6.3 · Step C: L6-L9 generator; gate open until Hamzah has reviewed 40 tickets
+- **Changes from the plan:** L8 combines history with conflicting documents (history alone gave too few combinations).
+  Combinations of steps are exclusive to a split for approve and partial only. English has 6 phrasings per fact and
+  Arabic 3, not 8: the rest was planned as a paid LLM rewrite.
+- **Not built:** harder `faq`, `extract` and `intent` tickets, prompts for v3, and the recorded splits. Those splits
+  will use a new seed after the pilot; review and check seeds are for tuning only.
+- **Found by reading, now fixed:** customers objecting to ask for a higher fault share; a call note calling an
+  incomplete file complete; third-party files where the customer asked for their own payout; Arabic gender agreement.
+- **Unknown:** how hard the levels are for any model. No model has seen these tickets; that is the step D pilot.
+- **Run id:** n/a (no model calls).

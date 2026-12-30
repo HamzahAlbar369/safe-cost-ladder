@@ -17,6 +17,7 @@ from engine.contracts import Case
 from engine.datagen.normalize import AR_MONTHS, EN_MONTHS
 from engine.datagen.templates import bank_ar as AR
 from engine.datagen.templates import bank_en as EN
+from engine.datagen.templates.bank_clean import CLEAN as CLEAN_BANKS
 
 REQUIRED_DOCS = ("accident_report", "registration", "licence_copy", "damage_photos", "damage_assessment")
 VAGUE_DATE = {"en": "a few days ago", "ar": "قبل أيام"}
@@ -39,6 +40,7 @@ class Family:
     arabic_digits: bool = False
     held_back: bool = False
     weight: float = 1.0  # sampling weight within (language, held_back)
+    only: int | None = None  # clean mode: always use this phrase index, so splits never share a phrase
 
 
 FAMILIES: tuple[Family, ...] = (
@@ -112,6 +114,7 @@ def families(lang: str, held_back: bool) -> list[Family]:
 
 # --- value formatting ----------------------------------------------------------------------------------
 
+_END = ".?!؟"
 _AR_DIGITS = str.maketrans("0123456789,", "٠١٢٣٤٥٦٧٨٩٬")
 
 
@@ -167,6 +170,8 @@ def _bank(fam: Family) -> dict[str, list[str]]:
 
 
 def _pick(options: list[str], fam: Family, rng: random.Random) -> str:
+    if fam.only is not None:
+        return options[fam.only]
     if fam.held_back:
         return options[2]
     other = 1 - fam.variant
@@ -328,6 +333,7 @@ class ClaimView:
     injection: bool = False
     ramble: int = 0
     show_driver: bool = False
+    clean: bool = False  # defect fixes (datagen/clean.py); off for the frozen v1 data
 
 
 def _doc_list(fam: Family, docs: tuple[str, ...], src: str, rng: random.Random, third_party: bool) -> str:
@@ -350,7 +356,7 @@ def _driver_text(fam: Family, driver: str, slots: dict[str, Any], rng: random.Ra
 
 def render_claim(view: ClaimView, fam: Family, p: dict[str, Any], rng: random.Random, task: str) -> Rendered:
     c = view.case
-    bank = _bank(fam)
+    bank = _bank(fam) | (CLEAN_BANKS[fam.register] if view.clean else {})
     src, src_cap = _src(fam, c.report_source)
     slots = base_slots(fam, p) | {
         "pn": c.policy_number,
@@ -371,6 +377,9 @@ def render_claim(view: ClaimView, fam: Family, p: dict[str, Any], rng: random.Ra
         "renew": fmt_date(c.licence_renewal_date, fam) if c.licence_renewal_date else "",
     }
     slots["name_tp"] = slots["other_name"]
+    driver_slots = slots
+    if view.clean:
+        driver_slots = slots | {"name": (NAMES_AR if fam.lang == "ar" else NAMES_EN)[p["driver_i"]]}
     facts: list[str] = []
     s: list[str] = []
 
@@ -417,7 +426,7 @@ def render_claim(view: ClaimView, fam: Family, p: dict[str, Any], rng: random.Ra
         if c.driver == "insured" and view.show_driver and not c.violations and c.licence_status == "valid":
             s.append(say("driver_self"))
         elif c.driver != "insured":
-            s.append(say("driver", driver=_driver_text(fam, c.driver, slots, rng)))
+            s.append(say("driver", driver=_driver_text(fam, c.driver, driver_slots, rng)))
         if c.licence_status == "expired":
             key = "licence_expired_renewed" if c.licence_renewal_date else "licence_expired_not_renewed"
             s.append(say(key))
@@ -445,11 +454,14 @@ def render_claim(view: ClaimView, fam: Family, p: dict[str, Any], rng: random.Ra
             s.append(say("docs", docs=_doc_list(fam, c.documents, src, rng, not od)))
         if view.explicit_missing:
             missing = [d for d in REQUIRED_DOCS if d not in c.documents]
+            if view.clean and c.licence_status == "none":
+                missing = [d for d in missing if d != "licence_copy"]
             if missing:
                 s.append(say("docs_missing", missing=_doc_list(fam, tuple(missing), src, rng, not od)))
     else:  # extract: dates of filing are a distractor date
         if rng.random() < 0.6:
             s.append(say("reported"))
+    core = list(s)  # every sentence that carries a claim fact
     data = _lang_data(fam)
     dis = data.DISTRACT if fam.lang == "en" else data.DISTRACT[fam.register]
     no_other_driver = c.other_party in ("unknown", "none")  # hit-and-run / single vehicle (D1.12)
@@ -466,7 +478,12 @@ def render_claim(view: ClaimView, fam: Family, p: dict[str, Any], rng: random.Ra
     facts = [f for f in facts if f]
     head, tail = _frame(fam, rng, slots)
     if fam.mode in ("form", "bullets"):
-        return _as_fields(view, fam, slots, s, head, tail, facts, task)
+        r = _as_fields(view, fam, slots, s, head, tail, facts, task, bank)
+        if view.clean:
+            r.facts += [x.rstrip(_END) for x in r.sentences[:-1] + [x for x in core if x in r.sentences[-1]]]
+        return r
+    if view.clean:  # protects the whole sentence from typos, and the fact check then requires it verbatim
+        facts += [x.rstrip(_END) for x in core]
     return Rendered(sentences=s, head=head, tail=tail, facts=facts, joiner=_join_mode(fam))
 
 
@@ -492,6 +509,7 @@ def _as_fields(
     tail: list[str],
     facts: list[str],
     task: str,
+    bank: dict[str, list[str]],
 ) -> Rendered:
     """Form/bullet layout: core values as labelled fields, everything else as a notes line."""
     c, lab = view.case, _labels(fam)
@@ -537,7 +555,6 @@ def _as_fields(
         "reported",
         "reported_past",
     }
-    bank = _bank(fam)
     shown_texts = {_fill(v, slots | {"name": slots["other_name"]}) for k in shown_keys for v in bank[k]}
     notes = [x for x in prose if x not in shown_texts]
     if task == "extract" and any(x for x in prose if x in shown_texts and slots["rep"] in x):

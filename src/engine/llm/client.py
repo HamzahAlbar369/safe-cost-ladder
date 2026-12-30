@@ -79,9 +79,10 @@ class Ledger:
         self.budgets = budgets if budgets is not None else pricebook().budgets
 
     def entries(self) -> list[SpendEntry]:
-        if not self.path.exists():
-            return []
-        lines = self.path.read_text(encoding="utf-8").splitlines()
+        with _LEDGER_LOCK:  # `record` appends under the same lock, so a half-written line is never read
+            if not self.path.exists():
+                return []
+            lines = self.path.read_text(encoding="utf-8").splitlines()
         return [SpendEntry.model_validate_json(line) for line in lines if line.strip()]
 
     def spent(self, provider: Provider) -> float:

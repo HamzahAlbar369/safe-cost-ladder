@@ -66,3 +66,55 @@ def test_concurrent_reservations_cannot_jointly_cross_cap(tmp_ledger):
     budget.settle("anthropic", 0.6, 0.1)  # actual cost far below worst case frees the reservation
     budget.reserve("anthropic", 0.6, tmp_ledger)
     assert budget.spent["anthropic"] == pytest.approx(0.1)
+
+
+def test_reading_the_ledger_while_other_threads_write_never_sees_a_partial_line(tmp_path, monkeypatch):
+    """The v1 race: `entries()` read the file while `record()` was half-way through a line."""
+    import threading
+    from pathlib import Path
+
+    ledger = Ledger(tmp_path / "s.jsonl", budgets={"anthropic": 1e6, "openrouter": 5.0})
+    real_open = Path.open
+
+    class SlowWriter:
+        """Writes in two halves with a flush between, so an unlocked reader would see half a line."""
+
+        def __init__(self, handle):
+            self.handle = handle
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.handle.close()
+
+        def write(self, text):
+            half = len(text) // 2
+            self.handle.write(text[:half])
+            self.handle.flush()
+            threading.Event().wait(0.002)
+            self.handle.write(text[half:])
+
+    def slow_open(self, mode="r", *args, **kwargs):
+        handle = real_open(self, mode, *args, **kwargs)
+        return SlowWriter(handle) if "a" in mode else handle
+
+    monkeypatch.setattr(Path, "open", slow_open)
+    errors: list[Exception] = []
+    entry = SpendEntry(provider="anthropic", run_id="r", request_hash="h", model="m", cost_usd=0.01)
+    writers = [threading.Thread(target=lambda: [ledger.record(entry) for _ in range(15)]) for _ in range(4)]
+
+    def read():
+        try:
+            while any(w.is_alive() for w in writers):
+                ledger.entries()
+        except Exception as e:  # noqa: BLE001 - reported by the assertion below
+            errors.append(e)
+
+    reader = threading.Thread(target=read)
+    for t in (*writers, reader):
+        t.start()
+    for t in (*writers, reader):
+        t.join()
+    assert errors == []
+    assert len(ledger.entries()) == 60

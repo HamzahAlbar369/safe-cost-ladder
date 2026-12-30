@@ -209,7 +209,9 @@ def render_ticket(
     fam: R.Family,
     rng: random.Random,
     rules: RuleSet,
+    clean: bool = False,
 ) -> tuple[str, Any, TicketMeta]:
+    """`clean` turns on the defect fixes of datagen/clean.py; the frozen v1 data was generated without it."""
     inten = var.HEAVY if slot.split == "shifted" else var.LIGHT
     pl, p = content.payload, content.people
     kind = slot.adversarial
@@ -222,11 +224,17 @@ def render_ticket(
             gold, meta_key = FaqGold(answer="out_of_scope"), None
         else:
             r = R.render_faq(pl["key"], pl["variant"], fam, p, rng, pl["pn"], pl["n_context"])
+            if clean:
+                r.facts = [r.sentences[-1].rstrip(R._END)]
             if kind == "long_rambling":
                 r.sentences = _ramble(fam, 4) + r.sentences
             gold, meta_key = FaqGold(answer=sampler.faq_answer(pl["key"], rules)), pl["key"]
         meta = TicketMeta(
-            scenario=scenario, adversarial_kind=kind, faq_key=meta_key, design=f"faq:{meta_key}"
+            scenario=scenario,
+            adversarial_kind=kind,
+            facts=tuple(r.facts),
+            faq_key=meta_key,
+            design=f"faq:{meta_key}",
         )
         return var.apply(r, fam, rng, inten), gold, meta
     if content.task == "intent":
@@ -243,8 +251,15 @@ def render_ticket(
             r = R.render_intent(
                 pl["bank_key"], pl["variant"], fam, p, rng, pl["pn"], pl["rn"], pl["acc"], pl["n_context"]
             )
+            if clean:
+                r.facts = [r.sentences[-1].rstrip(R._END)]
             gold = IntentGold(intent=pl["label"])
-        meta = TicketMeta(scenario=scenario, adversarial_kind=kind, design=f"intent:{pl.get('bank_key')}")
+        meta = TicketMeta(
+            scenario=scenario,
+            adversarial_kind=kind,
+            facts=tuple(r.facts),
+            design=f"intent:{pl.get('bank_key')}",
+        )
         text = var.apply(r, fam, rng, inten) if kind != "garbled_or_empty" else r.sentences[0]
         return text, gold, meta
     if content.task == "extract":
@@ -259,6 +274,7 @@ def render_ticket(
             show_policy_details=rng.random() < 0.7,
             distractors=pl["distractors"],
             ramble=3 if kind == "long_rambling" else 0,
+            clean=clean,
         )
         r = R.render_claim(view, fam, p, rng, "extract")
         gold = ExtractGold(
@@ -305,6 +321,7 @@ def render_ticket(
         injection=kind == "prompt_injection",
         ramble=4 if kind == "long_rambling" else 0,
         show_driver=pl["show_driver"],
+        clean=clean,
     )
     r = R.render_claim(view, fam, p, rng, "adjudicate")
     meta = TicketMeta(
